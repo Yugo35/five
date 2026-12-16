@@ -29,7 +29,7 @@ output{width:42px;font-size:12px;text-align:right}small{display:block;color:#b6c
 </style>
 <header>
 <div class="group"><button id="menu">☰ メニュー</button><button id="cloudBtn" class="on">☁ 作戦</button><button id="multi">複数選択</button></div>
-<div class="group"><select id="quick" aria-label="配置"><option value="">配置 ▾</option><option value="reset">初期配置</option><option value="0">2-1-1</option><option value="1">2-2</option><option value="2">3-1</option><option value="3">4-0</option></select><button id="zonesTop">12分割</button></div>
+<div class="group"><select id="quick" aria-label="フォーメーション"><option value="0">2-1-1</option><option value="1">2-2</option><option value="2">3-1</option><option value="3">4-0</option></select><button id="zonesTop">12分割</button><button id="resetTop">初期配置</button></div>
 <div class="group" id="modes"><button>全面</button><button>左</button><button>右</button></div>
 <div class="group"><button aria-label="戻す" id="undo">↶ 戻す</button><button aria-label="やり直す" id="redo">↷</button><button id="modeTool" class="accent" hidden></button></div>
 </header>
@@ -196,7 +196,7 @@ function closeMenu(){$('mask').hidden=true}
 function refresh(){
  for(let [id,index] of [['modes',b.mode],['forms',scene().formation],['tools',tool]])[...$(id).children].forEach((el,i)=>el.classList.toggle('on',i===index));
  $('forms').hidden=$('zones').hidden=!!b.mode;$('ball').hidden=!b.mode;
- $('zones').classList.toggle('on',b.zones);$('zonesTop').classList.toggle('on',b.zones);$('zonesTop').hidden=!!b.mode;$('multi').classList.toggle('on',multi);
+ $('zones').classList.toggle('on',b.zones);$('zonesTop').classList.toggle('on',b.zones);$('zonesTop').hidden=$('quick').hidden=!!b.mode;$('quick').value=String(scene().formation||0);$('multi').classList.toggle('on',multi);
  $('modeTool').hidden=!tool;$('modeTool').textContent=$('tools').children[tool].textContent+' ×';
  $('undo').disabled=!past.length;$('redo').disabled=!future.length;
  let s=scene(),n=s.frames.length;$('count').textContent=(s.index+1)+' / '+n;$('prev').disabled=!s.index;$('next').disabled=s.index===n-1;$('play').disabled=$('del').disabled=n<2;$('play').textContent=anim?'■ 停止':'▶ 再生';
@@ -233,7 +233,8 @@ group('forms',i=>change(()=>{scene().formation=i;frame().pos=layout(0,i)}));
 group('tools',i=>{tool=i;closeMenu()});
 bind('multi',()=>{tool=0;multi=!multi;selected.clear();last=null;refresh();if(multi)notice('駒を順にタップして、まとめてドラッグ')});
 bind('modeTool',()=>{resetTool();refresh()});
-$('quick').onchange=e=>{let v=e.target.value;e.target.value='';if(!v||drags.size)return;stop();if(v==='reset')$('reset').click();else $('forms').children[+v].click()};
+$('quick').onchange=e=>{let v=+e.target.value;if(drags.size){refresh();return}$('forms').children[v].click()};
+bind('resetTop',()=>$('reset').click());
 bind('reset',()=>change(()=>{resetTool();frame().pos=layout(b.mode,scene().formation)}));
 bind('ball',()=>change(()=>frame().pos[10]=layout(b.mode)[10]));
 bind('zones',()=>change(()=>b.zones=!b.zones));bind('zonesTop',()=>change(()=>b.zones=!b.zones));
