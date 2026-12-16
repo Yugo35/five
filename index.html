@@ -7,7 +7,7 @@
 body{margin:0;color:#eef4ff;background:#090f18;font:14px system-ui,sans-serif;user-select:none;-webkit-user-select:none;position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 button,input,select{font:inherit;color:inherit;border:0;background:#223146;border-radius:9px;min-height:39px;padding:0 11px;white-space:nowrap;font-weight:600}button:active{opacity:.65}button:disabled{opacity:.38}.on{background:#2866dc;color:white}.accent{background:#16796e}button{cursor:pointer}
 header,footer,.row{display:flex;align-items:center;gap:5px;flex-wrap:wrap}header,footer{justify-content:center;padding:6px;background:#111b29}
-header{border-bottom:1px solid #304055}footer{border-top:1px solid #304055}
+header{border-bottom:1px solid #304055;flex-wrap:nowrap;overflow-x:auto;justify-content:center}footer{border-top:1px solid #304055}
 .group{display:flex;gap:4px;align-items:center;flex-wrap:nowrap}header .group+.group{border-left:1px solid #344156;padding-left:6px}
 #stage{flex:1;position:relative;min-height:0}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #mask,#cloud{position:absolute;inset:0;background:#030b1880;z-index:3}
@@ -23,15 +23,13 @@ output{width:42px;font-size:12px;text-align:right}small{display:block;color:#b6c
 #count{min-width:52px;text-align:center}#edit{position:absolute;inset:0;display:grid;place-items:center;background:#0009;z-index:4}#edit form{background:#142032;padding:20px;border-radius:15px;width:min(310px,96%)}#number{width:100%;margin:16px 0;user-select:text;-webkit-user-select:text}
 @media(max-width:1100px){button{font-size:13px;padding:0 8px}}
 @media(max-width:920px){header{gap:4px}header button,footer button{padding:0 7px;font-size:12px;min-height:35px}header .group+.group{padding-left:3px}header .group{gap:3px}}
-@media(max-width:760px){header .group+.group{border:0;padding:0}header{padding:4px}#forms{order:3}footer{padding:4px}}
-@media(pointer:coarse) and (min-height:640px) and (min-width:700px){header button,footer button,aside button{font-size:17px;min-height:50px;padding:0 14px}header,footer{padding:9px 8px;gap:7px}#count{font-size:18px;min-width:70px}}
+@media(max-width:760px){header .group+.group{border:0;padding:0}header{padding:4px;justify-content:flex-start}footer{padding:4px}}
+@media(pointer:coarse) and (min-width:700px){header button,footer button{font-size:15px;min-height:40px;padding:0 12px}aside button{font-size:16px;min-height:46px}header,footer{padding:5px 8px}}
 @media(max-height:500px){header button,footer button{min-height:32px}header,footer{padding:3px}}
 </style>
 <header>
 <div class="group"><button id="menu">☰ メニュー</button><button id="cloudBtn" class="on">☁ 作戦</button><button id="multi">複数選択</button></div>
-<div class="group" id="modes"><button>全面</button><button>左コーナー</button><button>右コーナー</button></div>
-<div class="group" id="forms"><button>2-1-1</button><button>2-2</button><button>3-1</button><button>4-0</button></div>
-<div class="group"><button id="zones">12分割</button><button id="ball">ボールを隅へ</button><button id="reset">初期配置</button></div>
+<div class="group" id="modes"><button>全面</button><button>左</button><button>右</button></div>
 <div class="group"><button aria-label="戻す" id="undo">↶ 戻す</button><button aria-label="やり直す" id="redo">↷</button><button id="modeTool" class="accent" hidden></button></div>
 </header>
 <div id="stage"><canvas id="pitch"></canvas></div>
@@ -43,6 +41,8 @@ output{width:42px;font-size:12px;text-align:right}small{display:block;color:#b6c
 <small>作戦はこの端末に自動保存。共有・バックアップには「作戦を保存」を使ってください。</small>
 <div class="row" style="margin-bottom:8px"><button id="cloudOpen" class="on">☁ 共有の作戦（どの端末でも同じ）</button></div>
 <div class="row"><button id="fresh">新規作戦</button><button id="show" class="accent">コマ編集・再生</button></div>
+<h3>配置</h3><div id="forms" class="row"><button>2-1-1</button><button>2-2</button><button>3-1</button><button>4-0</button></div>
+<div class="row" style="margin-top:8px"><button id="zones">12分割</button><button id="ball">ボールを隅へ</button><button id="reset">初期配置</button></div>
 <h3>操作と描画</h3><div id="tools" class="row"><button>移動</button><button>矢印</button><button>破線</button><button>ペン</button><button>円</button></div>
 <div class="row" style="margin-top:8px"><button id="erase">このコマの線を消す</button><button id="all">全選択</button></div>
 <small>選手をダブルタップすると背番号を編集できます。「複数選択」をオンにして駒を順にタップし、選んだ駒をドラッグするとまとめて動きます。空白で選択を解除します。</small>
@@ -53,7 +53,8 @@ output{width:42px;font-size:12px;text-align:right}small{display:block;color:#b6c
 <div id="cSetup" hidden>
 <small>作戦を開くのは登録なしでできます。保存・消すは、他の人に書きかえられないように、この端末で1回だけ合言葉（GitHub のトークン）を貼り付けてください。</small>
 <div class="row"><input id="cToken" type="password" autocomplete="off" placeholder="合言葉（github_pat_…）"></div>
-<div class="row" style="margin-top:8px"><button id="cTokenSave" class="on">この端末を登録する</button></div>
+<div class="row" style="margin-top:8px"><button id="cPaste" class="on">📋 コピーした合言葉で登録</button></div>
+<div class="row" style="margin-top:8px"><button id="cTokenSave">上の欄に貼り付けて登録</button></div>
 </div>
 <div id="cMain" hidden>
 <div id="cNow" hidden><h3>いま開いている作戦</h3>
@@ -65,7 +66,7 @@ output{width:42px;font-size:12px;text-align:right}small{display:block;color:#b6c
 <div class="row"><input id="cName" maxlength="40" autocomplete="off" placeholder="作戦の名前（例：⑤の陣）"></div>
 <div class="row" style="margin-top:8px"><button id="cSave" class="on">この名前で作戦フォルダに保存</button></div>
 <h3>この端末の設定</h3>
-<div class="row" id="cForgetRow"><button id="cForget">この端末の登録を消す</button></div>
+<div class="row" id="cForgetRow"><button id="cCopy">合言葉をコピー（他の端末用）</button><button id="cForget">この端末の登録を消す</button></div>
 </div>
 </aside></div>
 <div id="edit" hidden><form><strong id="title"></strong><input id="number" maxlength="6" autocomplete="off"><div class="row"><button id="cancel" type="button">キャンセル</button><button class="on">決定</button></div></form></div>
@@ -321,9 +322,12 @@ async function cloudDelete(name,sha,btn){if(needToken())return;
  try{await gh(cloudPath(name),{method:'DELETE',body:JSON.stringify({message:'削除: '+name,sha})});notice('「'+name+'」を消しました');cloudList()}catch(e){notice(e.message)}
 }
 bind('cloudOpen',cloudShow);bind('cloudClose',()=>$('cloud').hidden=true);$('cloud').onclick=e=>{if(e.target===$('cloud'))$('cloud').hidden=true};
-bind('cTokenSave',async()=>{let t=$('cToken').value.trim();if(!t){notice('合言葉を貼り付けてください');return}
+async function cloudRegister(raw){let m=String(raw||'').match(/(github_pat_[A-Za-z0-9_]+|gh[pousr]_[A-Za-z0-9]+)/);let t=m?m[1]:'';if(!t){notice('合言葉が見つかりません（github_pat_… をコピーしてください）');return}
  try{localStorage.setItem(CLOUD.key,t)}catch{notice('この端末では登録できません');return}
- $('cToken').value='';try{await gh(CLOUD.dir,{allow404:true});notice('登録しました');cloudShow()}catch(e){localStorage.removeItem(CLOUD.key);notice(e.message)}});
+ $('cToken').value='';try{await gh(CLOUD.dir,{allow404:true});notice('登録しました。これで保存・消すができます');cloudShow()}catch(e){localStorage.removeItem(CLOUD.key);notice(e.message)}}
+bind('cPaste',async()=>{try{cloudRegister(await navigator.clipboard.readText())}catch{notice('貼り付けできませんでした。下の欄に貼り付けてください');$('cToken').focus()}});
+bind('cCopy',async()=>{try{await navigator.clipboard.writeText(cloudToken());notice('合言葉をコピーしました。メモやAirDropで他の端末へ')}catch{notice('コピーできませんでした')}});
+bind('cTokenSave',()=>cloudRegister($('cToken').value));
 bind('cSave',()=>cloudSave());bind('cReload',cloudList);
 bind('cForget',()=>{localStorage.removeItem(CLOUD.key);notice('この端末の登録を消しました');cloudShow()});
 $('cName').oninput=()=>{cloudSure='';$('cSave').textContent='この名前で作戦フォルダに保存'};
