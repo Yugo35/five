@@ -28,7 +28,7 @@ output{width:42px;font-size:12px;text-align:right}small{display:block;color:#b6c
 @media(max-height:500px){header button,footer button{min-height:32px}header,footer{padding:3px}}
 </style>
 <header>
-<div class="group"><button id="menu">☰ メニュー</button><button id="multi">複数選択</button></div>
+<div class="group"><button id="menu">☰ メニュー</button><button id="cloudBtn" class="on">☁ 作戦</button><button id="multi">複数選択</button></div>
 <div class="group" id="modes"><button>全面</button><button>左コーナー</button><button>右コーナー</button></div>
 <div class="group" id="forms"><button>2-1-1</button><button>2-2</button><button>3-1</button><button>4-0</button></div>
 <div class="group"><button id="zones">12分割</button><button id="ball">ボールを隅へ</button><button id="reset">初期配置</button></div>
@@ -56,12 +56,14 @@ output{width:42px;font-size:12px;text-align:right}small{display:block;color:#b6c
 <div class="row" style="margin-top:8px"><button id="cTokenSave" class="on">この端末を登録する</button></div>
 </div>
 <div id="cMain" hidden>
-<h3>今の盤面を保存</h3>
-<div class="row"><input id="cName" maxlength="40" autocomplete="off" placeholder="作戦の名前（例：⑤の陣）"></div>
-<div class="row" style="margin-top:8px"><button id="cSave" class="on">この名前で共有に保存</button></div>
-<h3>保存してある作戦</h3>
-<div class="row"><button id="cReload">↻ 一覧を読み込み直す</button></div>
+<div id="cNow" hidden><h3>いま開いている作戦</h3>
+<div class="row"><button id="cQuick" class="on"></button></div></div>
+<h3>作戦フォルダ（タップで開く）</h3>
 <div id="cList"></div>
+<div class="row" style="margin-top:6px"><button id="cReload">↻ 読み込み直す</button></div>
+<h3>新しく保存</h3>
+<div class="row"><input id="cName" maxlength="40" autocomplete="off" placeholder="作戦の名前（例：⑤の陣）"></div>
+<div class="row" style="margin-top:8px"><button id="cSave" class="on">この名前で作戦フォルダに保存</button></div>
 <h3>この端末の設定</h3>
 <div class="row"><button id="cForget">この端末の登録を消す</button></div>
 </div>
@@ -280,9 +282,10 @@ async function gh(path,opt={}){
  if(!r.ok)throw Error('うまくいきませんでした（'+r.status+'）');
  return r.json()
 }
+function cloudNow(){$('cNow').hidden=!cloudName;$('cQuick').textContent='上書き保存「'+cloudName+'」'}
 function cloudShow(){
  closeMenu();$('cloud').hidden=false;let has=!!cloudToken();$('cSetup').hidden=has;$('cMain').hidden=!has;
- if(has){if(!$('cName').value)$('cName').value=cloudName;cloudList()}
+ if(has){cloudNow();cloudList()}
 }
 async function cloudList(){
  let box=$('cList');box.textContent='読み込んでいます…';
@@ -292,26 +295,25 @@ async function cloudList(){
   box.textContent='';if(!items.length){box.textContent='まだ保存した作戦はありません';return}
   for(let it of items){
    let name=it.name.slice(0,-5),row=document.createElement('div');row.className='citem';
-   let label=document.createElement('span');label.textContent=name;
-   let open=document.createElement('button');open.textContent='開く';open.className='on';open.onclick=()=>cloudLoad(name);
+   let open=document.createElement('button');open.textContent='📂 '+name;open.className=name===cloudName?'on':'';open.style.flex='1';open.style.textAlign='left';open.onclick=()=>cloudLoad(name);
    let del=document.createElement('button');del.textContent='消す';del.onclick=()=>cloudDelete(name,it.sha,del);
-   row.append(label,open,del);box.append(row)
+   row.append(open,del);box.append(row)
   }
  }catch(e){box.textContent=e.message}
 }
 async function cloudLoad(name){
  try{notice('「'+name+'」を開いています…');let f=await gh(cloudPath(name));let x=valid(JSON.parse(unb64(f.content)));
-  change(()=>{resetTool();b=x});cloudName=name;$('cName').value=name;$('cloud').hidden=true;notice('「'+name+'」を開きました')}
+  change(()=>{resetTool();b=x});cloudName=name;$('cName').value='';cloudNow();$('cloud').hidden=true;notice('「'+name+'」を開きました')}
  catch(e){notice(e.message==='Error'||!e.message?'作戦ファイルを読み込めません':e.message)}
 }
-async function cloudSave(){
- let name=$('cName').value.trim().replace(/[\\/:*?"<>|]/g,'＿');
+async function cloudSave(given){
+ let name=(given||$('cName').value).trim().replace(/[\\/:*?"<>|]/g,'＿');
  if(!name){notice('作戦の名前を入れてください');$('cName').focus();return}
  try{
   let old=await gh(cloudPath(name),{allow404:true});
-  if(old&&cloudSure!==name){cloudSure=name;$('cSave').textContent='同じ名前があります。上書きする';return}
+  if(old&&name!==cloudName&&cloudSure!==name){cloudSure=name;$('cSave').textContent='同じ名前があります。上書きする';return}
   await gh(cloudPath(name),{method:'PUT',body:JSON.stringify({message:'保存: '+name,content:b64(str(b)),sha:old?old.sha:undefined})});
-  cloudSure='';$('cSave').textContent='この名前で共有に保存';cloudName=name;notice('「'+name+'」を共有に保存しました');cloudList()
+  cloudSure='';$('cSave').textContent='この名前で作戦フォルダに保存';$('cName').value='';cloudName=name;cloudNow();notice('「'+name+'」を保存しました');cloudList()
  }catch(e){notice(e.message)}
 }
 async function cloudDelete(name,sha,btn){
@@ -322,8 +324,9 @@ bind('cloudOpen',cloudShow);bind('cloudClose',()=>$('cloud').hidden=true);$('clo
 bind('cTokenSave',async()=>{let t=$('cToken').value.trim();if(!t){notice('合言葉を貼り付けてください');return}
  try{localStorage.setItem(CLOUD.key,t)}catch{notice('この端末では登録できません');return}
  $('cToken').value='';try{await gh(CLOUD.dir,{allow404:true});notice('登録しました');cloudShow()}catch(e){localStorage.removeItem(CLOUD.key);notice(e.message)}});
-bind('cSave',cloudSave);bind('cReload',cloudList);
+bind('cSave',()=>cloudSave());bind('cReload',cloudList);
 bind('cForget',()=>{localStorage.removeItem(CLOUD.key);notice('この端末の登録を消しました');cloudShow()});
-$('cName').oninput=()=>{cloudSure='';$('cSave').textContent='この名前で共有に保存'};
+$('cName').oninput=()=>{cloudSure='';$('cSave').textContent='この名前で作戦フォルダに保存'};
+bind('cloudBtn',cloudShow);bind('cQuick',()=>cloudSave(cloudName));
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></html>
