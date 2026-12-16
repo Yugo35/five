@@ -28,10 +28,12 @@ output{width:42px;font-size:12px;text-align:right}small{display:block;color:#b6c
 @media(max-width:760px){header .group+.group{border:0;padding:0}header{padding:4px;justify-content:flex-start}footer{padding:4px}}
 @media(pointer:coarse) and (min-width:700px){header select{font-size:15px;min-height:40px}header button,footer button{font-size:15px;min-height:40px;padding:0 12px}aside button{font-size:16px;min-height:46px}header,footer{padding:5px 8px}}
 @media(max-height:500px){header button,footer button{min-height:32px}header,footer{padding:3px}}
+header button,header select,footer button{font-size:var(--fs,14px)!important;min-height:calc(var(--fs,14px)*2.55)!important;padding:0 calc(var(--fs,14px)*.72)!important;border-radius:calc(var(--fs,14px)*.6)}
+header,header .group,footer{gap:calc(var(--fs,14px)*.3)!important}#count{font-size:var(--fs,14px);min-width:calc(var(--fs,14px)*3.6)}
 </style>
 <header>
 <div class="group"><button id="menu">☰ メニュー</button><button id="cloudBtn" class="on">☁ 作戦</button><button id="multi">複数選択</button></div>
-<div class="group"><select id="quick" aria-label="フォーメーション"><option value="0">2-1-1</option><option value="1">2-2</option><option value="2">3-1</option><option value="3">4-0</option></select><button id="zonesTop">12分割</button><button id="resetTop">初期配置</button></div>
+<div class="group"><select id="quick" aria-label="フォーメーション"><option value="0">2-1-1</option><option value="1">2-2</option><option value="2">3-1</option><option value="3">4-0</option></select><button id="zonesTop">12分割</button><button id="resetTop">初期配置</button><button id="ball">ボールを隅へ</button></div>
 <div class="group" id="modes"><button>全面</button><button>左</button><button>右</button></div>
 <div class="group"><button aria-label="戻す" id="undo">↶ 戻す</button><button aria-label="やり直す" id="redo">↷</button><button id="modeTool" class="accent" hidden></button></div>
 </header>
@@ -42,10 +44,10 @@ output{width:42px;font-size:12px;text-align:right}small{display:block;color:#b6c
 <div class="row"><button id="save" class="on">作戦を保存</button><button id="load">開く</button><button id="png">PNG出力</button></div>
 <input type="file" id="file" hidden>
 <small>作戦はこの端末に自動保存。共有・バックアップには「作戦を保存」を使ってください。</small>
-<div class="row" style="margin-bottom:8px"><button id="cloudOpen" class="on">☁ 共有の作戦（どの端末でも同じ）</button></div>
+<button id="cloudOpen" hidden></button>
 <div class="row"><button id="fresh">新規作戦</button><button id="show" class="accent">コマ編集・再生</button></div>
-<h3>配置</h3><div id="forms" class="row"><button>2-1-1</button><button>2-2</button><button>3-1</button><button>4-0</button></div>
-<div class="row" style="margin-top:8px"><button id="zones">12分割</button><button id="ball">ボールを隅へ</button><button id="reset">初期配置</button></div>
+<div hidden><div id="forms" class="row"><button>2-1-1</button><button>2-2</button><button>3-1</button><button>4-0</button></div>
+<div class="row"><button id="zones">12分割</button><button id="reset">初期配置</button></div></div>
 <h3>操作と描画</h3><div id="tools" class="row"><button>移動</button><button>矢印</button><button>破線</button><button>ペン</button><button>円</button></div>
 <div class="row" style="margin-top:8px"><button id="erase">このコマの線を消す</button><button id="all">全選択</button></div>
 <small>選手をダブルタップすると背番号を編集できます。「複数選択」をオンにして駒を順にタップし、選んだ駒をドラッグするとまとめて動きます。空白で選択を解除します。</small>
@@ -84,7 +86,7 @@ function layout(m,k=0){
  let pos=m?corners[m]:[...a,...r.map((v,i)=>i%2?v:1000-v),500,250];
  return Array.from({length:11},(_,i)=>P(...pos.slice(i*2,i*2+2)))
 }
-function initial(){return {mode:0,zones:false,colors:['#125451','#2060DF','#EA4945','#FFFFFF','#FFE35A'],sizes:[100,100,100,100],names:'1234512345'.split(''),scenes:[0,1,2].map(m=>({index:0,formation:0,frames:[{pos:layout(m),lines:[]}]}))}}
+function initial(){return {mode:0,zones:false,colors:['#125451','#2060DF','#EA4945','#FFFFFF','#FFE35A'],sizes:[100,100,100,150],names:'1234512345'.split(''),scenes:[0,1,2].map(m=>({index:0,formation:0,frames:[{pos:layout(m),lines:[]}]}))}}
 let b=initial(),tool=0,multi=false,selected=new Set(),past=[],future=[],drags=new Map(),dragOld=null,anim=null,raf=0,last=null,toastTimer,view;
 const scene=()=>b.scenes[b.mode],frame=()=>scene().frames[scene().index],dist=(a,z)=>Math.hypot(z._x-a._x,z._y-a._y),clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
 const android=window.FiveNative,apple=window.webkit?.messageHandlers?.five;
@@ -200,7 +202,7 @@ function closeMenu(){$('mask').hidden=true}
 function refresh(){
  for(let [id,index] of [['modes',b.mode],['forms',scene().formation],['tools',tool]])[...$(id).children].forEach((el,i)=>el.classList.toggle('on',i===index));
  $('forms').hidden=$('zones').hidden=!!b.mode;$('ball').hidden=!b.mode;
- $('zones').classList.toggle('on',b.zones);$('zonesTop').classList.toggle('on',b.zones);$('zonesTop').hidden=$('quick').hidden=!!b.mode;$('quick').value=String(scene().formation||0);$('multi').classList.toggle('on',multi);
+ $('zones').classList.toggle('on',b.zones);$('zonesTop').classList.toggle('on',b.zones);$('zonesTop').hidden=$('quick').hidden=!!b.mode;$('quick').value=String(scene().formation||0);if(window.fitReady)fitBars();$('multi').classList.toggle('on',multi);
  $('modeTool').hidden=!tool;$('modeTool').textContent=$('tools').children[tool].textContent+' ×';
  $('undo').disabled=!past.length;$('redo').disabled=!future.length;
  let s=scene(),n=s.frames.length;$('count').textContent=(s.index+1)+' / '+n;$('prev').disabled=!s.index;$('next').disabled=s.index===n-1;$('play').disabled=$('del').disabled=n<2;$('play').textContent=anim?'■ 停止':'▶ 再生';
@@ -273,7 +275,17 @@ bind('load',()=>$('file').click());
 $('file').onchange=async e=>{try{let file=e.target.files[0];if(!file)return;if(file.size>12000000)throw Error();let x=valid(JSON.parse(await file.text()));change(()=>{resetTool();b=x});closeMenu();notice('作戦を読み込みました')}catch{notice('作戦ファイルを読み込めません')}finally{e.target.value=''}};
 document.onkeydown=e=>{if(!$('edit').hidden||drags.size)return;if(e.key==='Escape'){resetTool();closeMenu();stop();refresh()}else if(e.ctrlKey||e.metaKey){let id=({a:'all',s:'save',o:'load',z:'undo',y:'redo'})[e.key.toLowerCase()];if(id){e.preventDefault();$(id).click()}}};
 try{let data=apple?window.fiveState:android?android.read():localStorage.getItem('five');if(data)b=valid(JSON.parse(data))}catch{notice('自動保存データを復元できませんでした')}
-new ResizeObserver(paint).observe($('stage'));refresh();
+try{if(!localStorage.getItem('five-ball150')){if(b.sizes[3]===100)b.sizes[3]=150;localStorage.setItem('five-ball150','1')}}catch{}
+// 上のバーが1列にちょうど収まる大きさを計算して、ボタンを大きくする
+function fitBars(){
+ let hd=document.querySelector('header'),root=document.documentElement;
+ root.style.setProperty('--fs','14px');
+ let used=[...hd.children].filter(g=>!g.hidden&&g.offsetWidth).reduce((a,g)=>a+g.offsetWidth,0)+parseFloat(getComputedStyle(hd).gap||0)*(hd.children.length-1);
+ let avail=hd.clientWidth-16,fs=14*avail/Math.max(used,1);
+ fs=Math.max(10,Math.min(fs,26,innerHeight*.042));
+ root.style.setProperty('--fs',fs.toFixed(1)+'px');paint()
+}
+window.fitReady=1;new ResizeObserver(()=>fitBars()).observe($('stage'));refresh();
 // ── 共有の作戦（GitHub の非公開の置き場に .five を保存・読み込み）──
 const CLOUD={repo:'Yugo35/five-sakusen',dir:'sakusen',key:'five-cloud-token'};
 let cloudName='',cloudSure='';
