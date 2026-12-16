@@ -32,7 +32,7 @@ header button,header select,footer button{font-size:var(--fs,14px)!important;min
 header,header .group,footer{gap:calc(var(--fs,14px)*.3)!important}#count{font-size:var(--fs,14px);min-width:calc(var(--fs,14px)*3.6)}
 </style>
 <header>
-<div class="group"><button id="menu">☰ メニュー</button><button id="cloudBtn" class="on">☁ 作戦</button><button id="multi">複数選択</button></div>
+<div class="group"><button id="menu">☰ メニュー</button><button id="cloudBtn" class="on">☁ 作戦</button></div>
 <div class="group"><select id="quick" aria-label="フォーメーション"><option value="0">2-1-1</option><option value="1">2-2</option><option value="2">3-1</option><option value="3">4-0</option><option value="4">⑤の陣</option><option value="5">④⑥の陣</option><option value="6">⑧の陣</option></select><button id="zonesTop">12分割</button><button id="resetTop">初期配置</button><button id="ball">ボールを隅へ</button></div>
 <div class="group"><button id="mFull">全面</button><select id="mSet" aria-label="セットプレー"><option value="" hidden>セットプレー</option><option value="2">右コーナー</option><option value="1">左コーナー</option><option value="3">相手陣 左キックイン</option><option value="4">相手陣 右キックイン</option><option value="5">自陣 左キックイン</option><option value="6">自陣 右キックイン</option></select></div>
 <div class="group"><button aria-label="戻す" id="undo">↶ 戻す</button><button aria-label="やり直す" id="redo">↷</button><button id="modeTool" class="accent" hidden></button></div>
@@ -50,7 +50,8 @@ header,header .group,footer{gap:calc(var(--fs,14px)*.3)!important}#count{font-si
 <div class="row"><button id="zones">12分割</button><button id="reset">初期配置</button></div></div>
 <h3>操作と描画</h3><div id="tools" class="row"><button>移動</button><button>矢印</button><button>破線</button><button>ペン</button><button>円</button></div>
 <div class="row" style="margin-top:8px"><button id="erase">このコマの線を消す</button><button id="all">全選択</button></div>
-<small>選手をダブルタップすると背番号を編集できます。「複数選択」をオンにして駒を順にタップし、選んだ駒をドラッグするとまとめて動きます。空白で選択を解除します。</small>
+<div class="row" style="margin-top:8px"><button id="numBtn">背番号を変える</button></div>
+<small>駒（ボールも）をダブルタップすると、まとめて動かす駒に足せます。もう一度ダブルタップで外せます。選んだ駒のどれかをドラッグすると、まとめて動きます。空白をタップで選択を解除します。</small>
 <h3>カラーとサイズ</h3><div id="settings"></div><div class="row"><button id="normal">色とサイズを戻す</button></div>
 <small>「コマ追加」で今の配置を複製し、駒を次の位置へ動かして再生してください。作戦ファイルはWindows版と共通の .five 形式です。</small></aside></div>
 <div id="cloud" hidden><aside>
@@ -91,7 +92,7 @@ function layout(m,k=0){
 }
 function geo(m){return m===1||m===2?{w:500,h:350,ox:0,corner:true}:m===3||m===4?{w:560,h:500,ox:440}:{w:1000,h:500,ox:0}}
 function initial(){return {mode:0,zones:false,colors:['#125451','#2060DF','#EA4945','#FFFFFF','#FFE35A'],sizes:[100,100,100,150],names:'1234512345'.split(''),scenes:[0,1,2,3,4,5,6].map(m=>({index:0,formation:0,frames:[{pos:layout(m),lines:[]}]}))}}
-let b=initial(),tool=0,multi=false,selected=new Set(),past=[],future=[],drags=new Map(),dragOld=null,anim=null,raf=0,last=null,toastTimer,view;
+let b=initial(),tool=0,multi=false,numEdit=false,selected=new Set(),past=[],future=[],drags=new Map(),dragOld=null,anim=null,raf=0,last=null,toastTimer,view;
 const scene=()=>b.scenes[b.mode],frame=()=>scene().frames[scene().index],dist=(a,z)=>Math.hypot(z._x-a._x,z._y-a._y),clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
 const android=window.FiveNative,apple=window.webkit?.messageHandlers?.five;
 function notice(s){$('notice').textContent=s;$('notice').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('notice').hidden=true,2400)}
@@ -110,7 +111,7 @@ function fileStr(){let o=copy(b),ext={mode:o.mode,formations:o.scenes.map(s=>s.f
 function commit(old){if(old!==str(b)){past.push(old);if(past.length>60)past.shift();future=[];persist()}refresh()}
 function change(fn){stop();let old=str(b);fn();commit(old)}
 function restoreHistory(a,z){if(!a.length)return;z.push(str(b));b=JSON.parse(a.pop());resetTool();persist();refresh()}
-function resetTool(){multi=false;tool=0;selected.clear();last=null}
+function resetTool(){multi=false;numEdit=false;tool=0;selected.clear();last=null}
 function team(i){return 1+Math.floor(i/5)}
 function radius(i){return (i===10?14:25)*(geo(b.mode).corner?.65:1)*b.sizes[team(i)]/100}
 function ink(hex){let n=parseInt(hex.slice(1),16);return ((n>>16)*.299+(n>>8&255)*.587+(n&255)*.114)<151?'#fff':'#102039'}
@@ -175,10 +176,12 @@ cv.onpointerdown=e=>{
   let g={id:e.pointerId,a,i,ids:[i],start:copy(frame().pos),moved:false,extra:true};
   drags.set(e.pointerId,g);selected.add(i);last=null;cv.setPointerCapture(e.pointerId);paint();return
  }
- let toggle=multi||e.ctrlKey||e.metaKey;
+ let toggle=e.ctrlKey||e.metaKey;
+ if(numEdit){numEdit=false;if(i>=0&&i<10)edit(i);else notice('選手をタップしてください');return}
  if(!tool&&i<0){selected.clear();last=null;refresh();return}
- if(!tool&&!toggle&&last&&last.i===i&&performance.now()-last.t<370&&i<10){last=null;edit(i);return}
- let had=selected.has(i),g={id:e.pointerId,a,i,had,toggle,start:copy(frame().pos),moved:false};
+ // ダブルタップ：その駒を「まとめて動かす駒」に足す（選ばれていれば外す）
+ if(!tool&&!toggle&&last&&last.i===i&&performance.now()-last.t<370){let s=new Set(last.prev);if(s.has(i))s.delete(i);else s.add(i);let first=selected.size<2&&s.size>1;selected=s;last=null;refresh();if(first)notice('選んだ駒をドラッグすると、まとめて動きます');return}
+ let prev=[...selected],had=selected.has(i),g={id:e.pointerId,a,i,had,toggle,prev,start:copy(frame().pos),moved:false};
  dragOld=str(b);drags.set(e.pointerId,g);
  cv.setPointerCapture(e.pointerId);
  if(tool){g.line={type:tool,color:b.colors[4],pts:[a,a]};frame().lines.push(g.line);g.ids=[]}
@@ -200,7 +203,7 @@ function finish(e){
  drags.delete(e.pointerId);
  if(g.extra){if(!drags.size)commit(dragOld);else paint();return}
  last=null;
- if(!g.moved){if(g.line)frame().lines.pop();else if(g.toggle&&g.had)selected.delete(g.i);else if(!g.toggle&&!drags.size)last={i:g.i,t:performance.now()}}
+ if(!g.moved){if(g.line)frame().lines.pop();else if(g.toggle&&g.had)selected.delete(g.i);else if(!g.toggle&&!drags.size)last={i:g.i,t:performance.now(),prev:g.prev}}
  if(!drags.size)commit(dragOld);else paint()
 }
 cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=finish;cv.oncontextmenu=e=>e.preventDefault();
@@ -210,7 +213,7 @@ function refresh(){
  $('mFull').classList.toggle('on',!b.mode);$('mSet').classList.toggle('on',!!b.mode);$('mSet').value=b.mode?String(b.mode):'';
  for(let [id,index] of [['forms',scene().formation],['tools',tool]])[...$(id).children].forEach((el,i)=>el.classList.toggle('on',i===index));
  $('forms').hidden=!!b.mode;
- $('zones').classList.toggle('on',b.zones);$('zonesTop').classList.toggle('on',b.zones);$('zonesTop').hidden=$('zones').hidden=!!geo(b.mode).corner;$('quick').hidden=!!b.mode;$('ball').hidden=!geo(b.mode).corner;$('quick').value=String(scene().formation||0);if(window.fitReady)fitBars();$('multi').classList.toggle('on',multi);
+ $('zones').classList.toggle('on',b.zones);$('zonesTop').classList.toggle('on',b.zones);$('zonesTop').hidden=$('zones').hidden=!!geo(b.mode).corner;$('quick').hidden=!!b.mode;$('ball').hidden=!geo(b.mode).corner;$('quick').value=String(scene().formation||0);if(window.fitReady)fitBars();
  $('modeTool').hidden=!tool;$('modeTool').textContent=$('tools').children[tool].textContent+' ×';
  $('undo').disabled=!past.length;$('redo').disabled=!future.length;
  let s=scene(),n=s.frames.length;$('count').textContent=(s.index+1)+' / '+n;$('prev').disabled=!s.index;$('next').disabled=s.index===n-1;$('play').disabled=$('del').disabled=n<2;$('play').textContent=anim?'■ 停止':'▶ 再生';
@@ -246,7 +249,7 @@ function setMode(v){if(drags.size){refresh();return}stop();resetTool();b.mode=v;
 bind('mFull',()=>setMode(0));$('mSet').onchange=e=>{let v=+e.target.value;if(v)setMode(v);else refresh()};
 group('forms',i=>change(()=>{scene().formation=i;frame().pos=layout(0,i)}));
 group('tools',i=>{tool=i;closeMenu()});
-bind('multi',()=>{tool=0;multi=!multi;selected.clear();last=null;refresh();if(multi)notice('駒を順にタップして、まとめてドラッグ')});
+bind('numBtn',()=>{resetTool();closeMenu();numEdit=true;refresh();notice('番号を変える選手をタップしてください')});
 bind('modeTool',()=>{resetTool();refresh()});
 $('quick').onchange=e=>{let v=+e.target.value;if(drags.size){refresh();return}$('forms').children[v].click()};
 bind('resetTop',()=>$('reset').click());
@@ -259,7 +262,7 @@ bind('cancel',()=>$('edit').hidden=true);
 bind('fresh',()=>change(()=>{resetTool();b.scenes=initial().scenes;closeMenu();notice('新規作戦を作成しました。↶ で元に戻せます')}));
 bind('normal',()=>change(()=>{let a=initial();b.colors=a.colors;b.sizes=a.sizes}));
 bind('erase',()=>change(()=>{frame().lines=[];closeMenu()}));
-bind('all',()=>{resetTool();multi=true;selected=new Set(frame().pos.keys());closeMenu();refresh()});
+bind('all',()=>{resetTool();selected=new Set(frame().pos.keys());closeMenu();refresh()});
 bind('show',()=>{closeMenu();$('steps').hidden=false;refresh()});bind('hide',()=>{$('steps').hidden=true;paint()});
 bind('add',()=>change(()=>{resetTool();let s=scene(),f=copy(frame());s.frames.splice(++s.index,0,f)}));
 bind('del',()=>change(()=>{let s=scene();if(s.frames.length>1){s.frames.splice(s.index,1);s.index=Math.max(0,s.index-1)}}));
