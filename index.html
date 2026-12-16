@@ -24,11 +24,12 @@ output{width:42px;font-size:12px;text-align:right}small{display:block;color:#b6c
 @media(max-width:1100px){button{font-size:13px;padding:0 8px}}
 @media(max-width:920px){header{gap:4px}header button,footer button{padding:0 7px;font-size:12px;min-height:35px}header .group+.group{padding-left:3px}header .group{gap:3px}}
 @media(max-width:760px){header .group+.group{border:0;padding:0}header{padding:4px;justify-content:flex-start}footer{padding:4px}}
-@media(pointer:coarse) and (min-width:700px){header button,footer button{font-size:15px;min-height:40px;padding:0 12px}aside button{font-size:16px;min-height:46px}header,footer{padding:5px 8px}}
+@media(pointer:coarse) and (min-width:700px){header select{font-size:15px;min-height:40px}header button,footer button{font-size:15px;min-height:40px;padding:0 12px}aside button{font-size:16px;min-height:46px}header,footer{padding:5px 8px}}
 @media(max-height:500px){header button,footer button{min-height:32px}header,footer{padding:3px}}
 </style>
 <header>
 <div class="group"><button id="menu">☰ メニュー</button><button id="cloudBtn" class="on">☁ 作戦</button><button id="multi">複数選択</button></div>
+<div class="group"><select id="quick" aria-label="配置"><option value="">配置 ▾</option><option value="reset">初期配置</option><option value="0">2-1-1</option><option value="1">2-2</option><option value="2">3-1</option><option value="3">4-0</option></select></div>
 <div class="group" id="modes"><button>全面</button><button>左</button><button>右</button></div>
 <div class="group"><button aria-label="戻す" id="undo">↶ 戻す</button><button aria-label="やり直す" id="redo">↷</button><button id="modeTool" class="accent" hidden></button></div>
 </header>
@@ -105,14 +106,14 @@ function ink(hex){let n=parseInt(hex.slice(1),16);return ((n>>16)*.299+(n>>8&255
 function draw(c,W,H,exporting=false){
  let vertical=!exporting&&!b.mode&&H>W*1.15;
  if(vertical)[W,H]=[H,W];
- let m=b.mode,w=m?500:1000,h=m?350:500,k=Math.min(W/(w+60),H/(h+60))*(exporting?1:b.sizes[0]/100),x=(W-w*k)/2,y=(H-h*k)/2;
+ let m=b.mode,w=m?500:1000,h=m?350:500,k=Math.min(W/(w+(exporting?60:86)),H/(h+(exporting?60:40)))*(exporting?1:b.sizes[0]/100),x=(W-w*k)/2,y=(H-h*k)/2;
  if(!k)return;if(!exporting)view={x,y,k,w,h,vertical};
- c.save();if(vertical){c.translate(0,W);c.rotate(-Math.PI/2)}c.clearRect(0,0,W,H);c.translate(x,y);c.scale(k,k);c.lineCap=c.lineJoin='round';
+ c.save();if(vertical){c.translate(0,W);c.rotate(-Math.PI/2)}c.clearRect(0,0,W,H);if(!exporting){c.fillStyle=b.colors[0];c.fillRect(0,0,W,H)}c.translate(x,y);c.scale(k,k);c.lineCap=c.lineJoin='round';
  let [floor]=b.colors,white=ink(floor),f=anim||frame();
  function path(d,col=white,l=m?1.6:2.5){c.strokeStyle=col;c.lineWidth=l;c.stroke(new Path2D(d))}
  function circle(x,y,r,fill,stroke,width=1){c.beginPath();c.arc(x,y,r,0,2*Math.PI);if(fill){c.fillStyle=fill;c.fill()}if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.stroke()}}
  function label(s,x,y,size,color,max){c.fillStyle=color;c.textAlign='center';c.textBaseline='middle';c.font='bold '+size+'px Arial,sans-serif';c.save();c.translate(x,y);if(vertical)c.rotate(Math.PI/2);c.fillText(s,0,size*.055,max);c.restore()}
- c.beginPath();if(c.roundRect)c.roundRect(-30,-30,w+60,h+60,13);else c.rect(-30,-30,w+60,h+60);c.clip();c.fillStyle=floor;c.fillRect(-30,-30,w+60,h+60);
+ if(exporting){c.beginPath();if(c.roundRect)c.roundRect(-30,-30,w+60,h+60,13);else c.rect(-30,-30,w+60,h+60);c.clip();c.fillStyle=floor;c.fillRect(-30,-30,w+60,h+60)}
  c.globalAlpha=.89;
  if(!m){path('M0 0H1000V500H0Z M500 0V500');circle(500,250,75,null,white,2.5);circle(500,250,4,white)}else path('M0 350V0H500V350');
  for(let i=0;i<(m?1:2);i++){
@@ -232,6 +233,7 @@ group('forms',i=>change(()=>{scene().formation=i;frame().pos=layout(0,i)}));
 group('tools',i=>{tool=i;closeMenu()});
 bind('multi',()=>{tool=0;multi=!multi;selected.clear();last=null;refresh();if(multi)notice('駒を順にタップして、まとめてドラッグ')});
 bind('modeTool',()=>{resetTool();refresh()});
+$('quick').onchange=e=>{let v=e.target.value;e.target.value='';if(!v||drags.size)return;stop();if(v==='reset')$('reset').click();else $('forms').children[+v].click()};
 bind('reset',()=>change(()=>{resetTool();frame().pos=layout(b.mode,scene().formation)}));
 bind('ball',()=>change(()=>frame().pos[10]=layout(b.mode)[10]));
 bind('zones',()=>change(()=>b.zones=!b.zones));
