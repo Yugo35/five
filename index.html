@@ -51,7 +51,7 @@ output{width:42px;font-size:12px;text-align:right}small{display:block;color:#b6c
 <div id="cloud" hidden><aside>
 <h2>共有の作戦<button id="cloudClose">閉じる ×</button></h2>
 <div id="cSetup" hidden>
-<small>iPad・Android・PC で同じ作戦を見るための置き場（GitHub の非公開の置き場「five-sakusen」）につなぎます。この端末で一度だけ、合言葉（GitHub のトークン）を貼り付けてください。</small>
+<small>作戦を開くのは登録なしでできます。保存・消すは、他の人に書きかえられないように、この端末で1回だけ合言葉（GitHub のトークン）を貼り付けてください。</small>
 <div class="row"><input id="cToken" type="password" autocomplete="off" placeholder="合言葉（github_pat_…）"></div>
 <div class="row" style="margin-top:8px"><button id="cTokenSave" class="on">この端末を登録する</button></div>
 </div>
@@ -65,7 +65,7 @@ output{width:42px;font-size:12px;text-align:right}small{display:block;color:#b6c
 <div class="row"><input id="cName" maxlength="40" autocomplete="off" placeholder="作戦の名前（例：⑤の陣）"></div>
 <div class="row" style="margin-top:8px"><button id="cSave" class="on">この名前で作戦フォルダに保存</button></div>
 <h3>この端末の設定</h3>
-<div class="row"><button id="cForget">この端末の登録を消す</button></div>
+<div class="row" id="cForgetRow"><button id="cForget">この端末の登録を消す</button></div>
 </div>
 </aside></div>
 <div id="edit" hidden><form><strong id="title"></strong><input id="number" maxlength="6" autocomplete="off"><div class="row"><button id="cancel" type="button">キャンセル</button><button class="on">決定</button></div></form></div>
@@ -274,18 +274,17 @@ function b64(s){let u=new TextEncoder().encode(s),t='';for(let i=0;i<u.length;i+
 function unb64(s){let t=atob(s.replace(/\s/g,'')),u=new Uint8Array(t.length);for(let i=0;i<t.length;i++)u[i]=t.charCodeAt(i);return new TextDecoder().decode(u)}
 function cloudPath(name){return CLOUD.dir+'/'+encodeURIComponent(name+'.five')}
 async function gh(path,opt={}){
- let r;try{r=await fetch('https://api.github.com/repos/'+CLOUD.repo+'/contents/'+path,{method:opt.method||'GET',body:opt.body,cache:'no-store',headers:{Authorization:'Bearer '+cloudToken(),Accept:'application/vnd.github+json'}})}
+ let r;try{r=await fetch('https://api.github.com/repos/'+CLOUD.repo+'/contents/'+path,{method:opt.method||'GET',body:opt.body,cache:'no-store',headers:Object.assign({Accept:'application/vnd.github+json'},cloudToken()?{Authorization:'Bearer '+cloudToken()}:{})})}
  catch{throw Error('ネットにつながっていません')}
  if(r.status===404&&opt.allow404)return null;
  if(r.status===401)throw Error('合言葉が正しくないか、期限が切れています');
- if(r.status===403||r.status===404&&!opt.allow404)throw Error('置き場に入れません（合言葉の権限を確かめてください）');
+ if(r.status===403||r.status===404&&!opt.allow404)throw Error(cloudToken()?'置き場に入れません（合言葉の権限を確かめてください）':'今は読み込めません。少し待ってからもう一度');
  if(!r.ok)throw Error('うまくいきませんでした（'+r.status+'）');
  return r.json()
 }
 function cloudNow(){$('cNow').hidden=!cloudName;$('cQuick').textContent='上書き保存「'+cloudName+'」'}
 function cloudShow(){
- closeMenu();$('cloud').hidden=false;let has=!!cloudToken();$('cSetup').hidden=has;$('cMain').hidden=!has;
- if(has){cloudNow();cloudList()}
+ closeMenu();$('cloud').hidden=false;$('cSetup').hidden=true;$('cMain').hidden=false;$('cForgetRow').hidden=!cloudToken();cloudNow();cloudList()
 }
 async function cloudList(){
  let box=$('cList');box.textContent='読み込んでいます…';
@@ -306,7 +305,8 @@ async function cloudLoad(name){
   change(()=>{resetTool();b=x});cloudName=name;$('cName').value='';cloudNow();$('cloud').hidden=true;notice('「'+name+'」を開きました')}
  catch(e){notice(e.message==='Error'||!e.message?'作戦ファイルを読み込めません':e.message)}
 }
-async function cloudSave(given){
+function needToken(){if(cloudToken())return false;$('cSetup').hidden=false;$('cSetup').scrollIntoView({block:'nearest'});notice('保存・消すは、この端末の登録が1回だけ必要です');return true}
+async function cloudSave(given){if(needToken())return;
  let name=(given||$('cName').value).trim().replace(/[\\/:*?"<>|]/g,'＿');
  if(!name){notice('作戦の名前を入れてください');$('cName').focus();return}
  try{
@@ -316,7 +316,7 @@ async function cloudSave(given){
   cloudSure='';$('cSave').textContent='この名前で作戦フォルダに保存';$('cName').value='';cloudName=name;cloudNow();notice('「'+name+'」を保存しました');cloudList()
  }catch(e){notice(e.message)}
 }
-async function cloudDelete(name,sha,btn){
+async function cloudDelete(name,sha,btn){if(needToken())return;
  if(btn.dataset.sure!=='1'){btn.dataset.sure='1';btn.textContent='本当に消す';setTimeout(()=>{btn.dataset.sure='';btn.textContent='消す'},4000);return}
  try{await gh(cloudPath(name),{method:'DELETE',body:JSON.stringify({message:'削除: '+name,sha})});notice('「'+name+'」を消しました');cloudList()}catch(e){notice(e.message)}
 }
